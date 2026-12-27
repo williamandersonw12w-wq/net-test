@@ -1,0 +1,29 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>تست شبکه</title>
+<style>:root{color-scheme:light dark}body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px;line-height:1.8}
+button,select,a.b{display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0;font-size:16px;text-align:center}</style></head><body>
+<h2>🧪 تست اینترنت</h2>
+<p><b>قبل از زدن دکمه، VPN را خاموش کنید.</b> برای تشخیص اپراتور، آی‌پی شما به سرویس ipwho.is فرستاده می‌شود.</p>
+<button id="go">شروع تست</button><div id="out"></div>
+<div id="res" hidden><label>اپراتور (اگر اشتباه است اصلاح کنید)
+<select id="op"><option value="0">همراه اول</option><option value="1">ایرانسل</option><option value="2">رایتل</option><option value="3">وای‌فای / سایر</option></select></label>
+<p>حالا <b>VPN را روشن کنید</b> و نتیجه را بفرستید.</p><a class="b" id="send">📤 ارسال به ربات</a><p id="code"></p></div>
+<script>
+const $=id=>document.getElementById(id);
+const DNS=[["Cloudflare","https://cloudflare-dns.com/dns-query"],["Google","https://dns.google/resolve?name=example.com"],["Quad9","https://dns.quad9.net/dns-query"],["AdGuard","https://dns.adguard-dns.com/dns-query"]];
+async function ping(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),5000),s=performance.now();
+try{await fetch(url,{mode:"no-cors",cache:"no-store",signal:c.signal});return Math.round(performance.now()-s)}catch(e){return 0}finally{clearTimeout(t)}}
+let mask=0,cf=0;
+function update(){const code=`t_${$("op").value}_${mask}_${cf}`,bot=new URLSearchParams(location.search).get("bot");
+$("code").textContent="اگر دکمه کار نکرد، این کد را برای ربات بفرستید: "+code;
+if(bot)$("send").href=`https://t.me/${encodeURIComponent(bot)}?start=${code}`}
+$("op").onchange=update;
+$("go").onclick=async()=>{$("go").disabled=true;$("res").hidden=true;mask=0;$("out").textContent="در حال تست...";let lines=[];
+try{const d=await(await fetch("https://ipwho.is/",{signal:AbortSignal.timeout(6000)})).json();
+const n=((d.connection||{}).isp+" "+(d.connection||{}).org).toLowerCase();
+$("op").value=/mobile communication|mci/.test(n)?0:/irancell|mtn/.test(n)?1:/rightel/.test(n)?2:3;
+if(d.country_code!=="IR")lines.push("⚠️ به نظر می‌رسد VPN روشن است. خاموشش کنید و دوباره تست بگیرید.")}catch(e){lines.push("اپراتور تشخیص داده نشد؛ خودتان انتخاب کنید.")}
+for(let i=0;i<DNS.length;i++){const ms=await ping(DNS[i][1]);if(ms)mask|=1<<i;lines.push((ms?"✅ ":"❌ ")+DNS[i][0]+(ms?` ${ms}ms`:""))}
+const ms=await ping("https://www.cloudflare.com/cdn-cgi/trace");cf=ms?1:0;lines.push((cf?"✅":"❌")+" دسترسی Cloudflare");
+$("out").innerText=lines.join("\n");$("res").hidden=false;$("go").disabled=false;update()};
+</script></body></html>
