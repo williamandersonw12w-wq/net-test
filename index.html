@@ -1,32 +1,59 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>تست شبکه</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>تست اینترنت</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>:root{color-scheme:light dark}body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px;line-height:1.8}
-button,select,a.b{display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0;font-size:16px;text-align:center}</style></head><body>
-<h2>🧪 تست اینترنت</h2>
-<p><b>قبل از زدن دکمه، VPN را خاموش کنید.</b> برای تشخیص اپراتور، آی‌پی شما به سرویس ipwho.is فرستاده می‌شود.</p>
-<button id="go">شروع تست</button><div id="out"></div>
-<div id="res" hidden><label>اپراتور (اگر اشتباه است اصلاح کنید)
-<select id="op"><option value="0">همراه اول</option><option value="1">ایرانسل</option><option value="2">رایتل</option><option value="3">وای‌فای / سایر</option></select></label>
-<p>حالا <b>VPN را روشن کنید</b> و نتیجه را بفرستید.</p><a class="b" id="send">📤 ارسال به ربات</a><p id="code"></p></div>
-<script>
-const $=id=>document.getElementById(id);
-const DNS=[["Cloudflare","https://cloudflare-dns.com/dns-query"],["Google","https://dns.google/resolve?name=example.com"],["Quad9","https://dns.quad9.net/dns-query"],["AdGuard","https://dns.adguard-dns.com/dns-query"]];
-async function ping(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),5000),s=performance.now();
-try{await fetch(url,{mode:"no-cors",cache:"no-store",signal:c.signal});return Math.round(performance.now()-s)}catch(e){return 0}finally{clearTimeout(t)}}
-let mask=0,cf=0;
-function update(){const code=`t_${$("op").value}_${mask}_${cf}`,bot=new URLSearchParams(location.search).get("bot");
-$("code").textContent="اگر دکمه کار نکرد، این کد را برای ربات بفرستید: "+code;
-if(bot)$("send").href=`https://t.me/${encodeURIComponent(bot)}?start=${code}`;
-const w=window.Telegram&&Telegram.WebApp;
-$("send").onclick=e=>{if(w&&w.platform!=="unknown"){e.preventDefault();w.sendData(code)}}}
-$("op").onchange=update;
-$("go").onclick=async()=>{$("go").disabled=true;$("res").hidden=true;mask=0;$("out").textContent="در حال تست...";let lines=[];
-try{const d=await(await fetch("https://ipwho.is/",{signal:AbortSignal.timeout(6000)})).json();
-const n=((d.connection||{}).isp+" "+(d.connection||{}).org).toLowerCase();
-$("op").value=/mobile communication|mci/.test(n)?0:/irancell|mtn/.test(n)?1:/rightel/.test(n)?2:3;
-if(d.country_code!=="IR")lines.push("⚠️ به نظر می‌رسد VPN روشن است. خاموشش کنید و دوباره تست بگیرید.")}catch(e){lines.push("اپراتور تشخیص داده نشد؛ خودتان انتخاب کنید.")}
-for(let i=0;i<DNS.length;i++){const ms=await ping(DNS[i][1]);if(ms)mask|=1<<i;lines.push((ms?"✅ ":"❌ ")+DNS[i][0]+(ms?` ${ms}ms`:""))}
-const ms=await ping("https://www.cloudflare.com/cdn-cgi/trace");cf=ms?1:0;lines.push((cf?"✅":"❌")+" دسترسی Cloudflare");
-$("out").innerText=lines.join("\n");$("res").hidden=false;$("go").disabled=false;update()};
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#0b1020;color:#eef2ff;text-align:center}
+main{max-width:420px;margin:auto;padding:18px}
+.card{background:#141b33;border:1px solid #24305a;border-radius:18px;padding:16px;margin:12px 0}
+circle{fill:none;stroke-width:14;stroke-linecap:round}#arc{stroke:#22d3ee;transition:stroke-dashoffset .4s}
+.seg{display:flex;gap:6px}.seg button{flex:1;background:#1d2747}.seg .on{background:#3b82f6}
+button,select,a.b{width:100%;border:0;border-radius:12px;padding:13px;font-size:15px;color:#fff;background:#1d2747;display:block;margin:8px 0;text-decoration:none}
+.go{background:linear-gradient(90deg,#2563eb,#06b6d4)!important}button:disabled{opacity:.5}
+li{list-style:none;padding:5px;color:#7c8ab8}li.now{color:#22d3ee}li.done{color:#eef2ff}li.done:after{content:" ✓"}ul{padding:0}
+small{color:#9aa6cc}[hidden]{display:none!important}
+</style></head><body><main>
+<h2>تست هوشمند اینترنت</h2><small>پیش از شروع، VPN را خاموش کنید</small>
+<div class="card">
+<svg viewBox="0 0 200 200" width="190"><circle cx="100" cy="100" r="80" stroke="#24305a"/>
+<circle id="arc" cx="100" cy="100" r="80" transform="rotate(-90 100 100)" stroke-dasharray="503" stroke-dashoffset="503"/>
+<text id="pct" x="100" y="112" text-anchor="middle" fill="#eef2ff" font-size="34">0%</text></svg>
+<ul><li id="s0">شناسایی شبکه</li><li id="s1">پایداری اتصال</li><li id="s2">سرعت دانلود</li><li id="s3">سرعت آپلود</li><li id="s4">دسترسی‌ها</li></ul></div>
+<div id="setup">
+<div class="seg" id="use"><button data-v="a" class="on">عمومی</button><button data-v="g">بازی</button><button data-v="d">دانلود</button></div>
+<button class="go" id="quick">تست سریع (حدود ۴ مگابایت)</button><button id="full">تست کامل (حدود ۲۵ مگابایت)</button></div>
+<p id="msg"></p>
+<div id="res" class="card" hidden>اپراتور شما<select id="op"><option value="0">همراه اول</option><option value="1">ایرانسل</option><option value="2">رایتل</option><option value="3">وای‌فای / سایر</option></select>
+VPN را روشن کنید و سپس:<a class="b go" id="send">دریافت پیشنهادها</a><small id="code"></small></div>
+</main><script>
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),CF="https://speed.cloudflare.com";
+let use="a",data=[];
+document.querySelectorAll("#use button").forEach(b=>b.onclick=()=>{use=b.dataset.v;document.querySelectorAll("#use button").forEach(x=>x.classList.toggle("on",x===b))});
+function step(i){[0,1,2,3,4].forEach(n=>$("s"+n).className=n<i?"done":n==i?"now":"");const p=i*20;$("pct").textContent=p+"%";$("arc").style.strokeDashoffset=503*(1-p/100)}
+async function hit(url,ms,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),s=performance.now();
+try{const r=await fetch(url,{cache:"no-store",mode:"no-cors",signal:c.signal,...opt});if(opt.mode=="cors")await r.arrayBuffer();return{ok:true,t:performance.now()-s}}
+catch(e){return{ok:false,timeout:c.signal.aborted,t:performance.now()-s}}finally{clearTimeout(t)}}
+async function speed(n,size,up){const start=performance.now();
+const all=await Promise.all(Array.from({length:n},()=>up?hit(CF+"/__up",25000,{method:"POST",body:new Uint8Array(size)}):hit(CF+"/__down?bytes="+size,30000,{mode:"cors"})));
+const ok=all.filter(x=>x.ok).length;return ok?Math.round(ok*size*8/((performance.now()-start)/1000)/1000):0}
+async function run(full){$("setup").hidden=true;$("res").hidden=true;$("msg").textContent="";
+step(0);let op=3,vpn=false;
+try{const d=await(await fetch("https://ipwho.is/",{signal:AbortSignal.timeout(6000)})).json();const n=((d.connection||{}).isp+" "+(d.connection||{}).org).toLowerCase();
+op=/mobile communication|mci/.test(n)?0:/irancell|mtn/.test(n)?1:/rightel/.test(n)?2:3;vpn=d.success!==false&&d.country_code!=="IR"}catch(e){}
+if(vpn)return fail("به نظر می‌رسد VPN روشن است. خاموشش کنید و دوباره تست بگیرید.");
+step(1);const total=full?50:20,times=[];let bad=0;
+for(let i=0;i<total;i++){const r=await hit("https://www.cloudflare.com/cdn-cgi/trace?"+i,3000);if(!r.ok||r.t>1500)bad++;if(r.ok)times.push(r.t)}
+if(!times.length){const g=await hit("https://www.google.com/generate_204",5000);if(!g.ok)return fail("تست کامل نشد. اتصال را بررسی کنید و دوباره امتحان کنید.")}
+const sorted=[...times].sort((a,b)=>a-b),lat=Math.round(sorted[sorted.length>>1]||0);
+const trim=times.filter(t=>t<lat*3);let jit=0;for(let i=1;i<trim.length;i++)jit+=Math.abs(trim[i]-trim[i-1]);jit=Math.round(jit/Math.max(1,trim.length-1));
+step(2);const down=await speed(4,full?5e6:75e4,false);
+step(3);const up=await speed(2,full?25e5:5e5,true);
+step(4);const hosts=(q.get("c")||"").split(",").filter(Boolean).slice(0,12);let mask=0;
+await Promise.all(hosts.map(async(h,i)=>{const r=await hit("https://"+h+"/",5000);if(!r.ok&&r.timeout)mask|=1<<i}));
+step(5);$("op").value=op;data=[lat,jit,Math.round(bad*100/total),down,up,mask];
+$("msg").textContent="✅ تست کامل شد؛ پیشنهادها آماده‌ی انتخاب است.";$("res").hidden=false;$("setup").hidden=false;update()}
+function fail(t){$("msg").textContent=t;$("setup").hidden=false;step(0)}
+function update(){const code=["t2",$("op").value,use,...data].join("_");$("code").textContent="اگر دکمه کار نکرد این کد را برای ربات بفرستید: "+code;
+const w=window.Telegram&&Telegram.WebApp;$("send").onclick=()=>{if(w&&w.platform!=="unknown")w.sendData(code);else navigator.clipboard&&navigator.clipboard.writeText(code)}}
+$("op").onchange=update;$("quick").onclick=()=>run(false);
+$("full").onclick=function(){if(this.dataset.ok){run(true)}else{this.dataset.ok=1;this.textContent="حدود ۲۵ مگابایت مصرف می‌شود؛ برای تأیید دوباره بزنید"}};
 </script></body></html>
