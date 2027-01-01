@@ -1,59 +1,957 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>تست اینترنت</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#0b1020;color:#eef2ff;text-align:center}
-main{max-width:420px;margin:auto;padding:18px}
-.card{background:#141b33;border:1px solid #24305a;border-radius:18px;padding:16px;margin:12px 0}
-circle{fill:none;stroke-width:14;stroke-linecap:round}#arc{stroke:#22d3ee;transition:stroke-dashoffset .4s}
-.seg{display:flex;gap:6px}.seg button{flex:1;background:#1d2747}.seg .on{background:#3b82f6}
-button,select,a.b{width:100%;border:0;border-radius:12px;padding:13px;font-size:15px;color:#fff;background:#1d2747;display:block;margin:8px 0;text-decoration:none}
-.go{background:linear-gradient(90deg,#2563eb,#06b6d4)!important}button:disabled{opacity:.5}
-li{list-style:none;padding:5px;color:#7c8ab8}li.now{color:#22d3ee}li.done{color:#eef2ff}li.done:after{content:" ✓"}ul{padding:0}
-small{color:#9aa6cc}[hidden]{display:none!important}
-</style></head><body><main>
-<h2>تست هوشمند اینترنت</h2><small>پیش از شروع، VPN را خاموش کنید</small>
-<div class="card">
-<svg viewBox="0 0 200 200" width="190"><circle cx="100" cy="100" r="80" stroke="#24305a"/>
-<circle id="arc" cx="100" cy="100" r="80" transform="rotate(-90 100 100)" stroke-dasharray="503" stroke-dashoffset="503"/>
-<text id="pct" x="100" y="112" text-anchor="middle" fill="#eef2ff" font-size="34">0%</text></svg>
-<ul><li id="s0">شناسایی شبکه</li><li id="s1">پایداری اتصال</li><li id="s2">سرعت دانلود</li><li id="s3">سرعت آپلود</li><li id="s4">دسترسی‌ها</li></ul></div>
-<div id="setup">
-<div class="seg" id="use"><button data-v="a" class="on">عمومی</button><button data-v="g">بازی</button><button data-v="d">دانلود</button></div>
-<button class="go" id="quick">تست سریع (حدود ۴ مگابایت)</button><button id="full">تست کامل (حدود ۲۵ مگابایت)</button></div>
-<p id="msg"></p>
-<div id="res" class="card" hidden>اپراتور شما<select id="op"><option value="0">همراه اول</option><option value="1">ایرانسل</option><option value="2">رایتل</option><option value="3">وای‌فای / سایر</option></select>
-VPN را روشن کنید و سپس:<a class="b go" id="send">دریافت پیشنهادها</a><small id="code"></small></div>
-</main><script>
-const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),CF="https://speed.cloudflare.com";
-let use="a",data=[];
-document.querySelectorAll("#use button").forEach(b=>b.onclick=()=>{use=b.dataset.v;document.querySelectorAll("#use button").forEach(x=>x.classList.toggle("on",x===b))});
-function step(i){[0,1,2,3,4].forEach(n=>$("s"+n).className=n<i?"done":n==i?"now":"");const p=i*20;$("pct").textContent=p+"%";$("arc").style.strokeDashoffset=503*(1-p/100)}
-async function hit(url,ms,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),s=performance.now();
-try{const r=await fetch(url,{cache:"no-store",mode:"no-cors",signal:c.signal,...opt});if(opt.mode=="cors")await r.arrayBuffer();return{ok:true,t:performance.now()-s}}
-catch(e){return{ok:false,timeout:c.signal.aborted,t:performance.now()-s}}finally{clearTimeout(t)}}
-async function speed(n,size,up){const start=performance.now();
-const all=await Promise.all(Array.from({length:n},()=>up?hit(CF+"/__up",25000,{method:"POST",body:new Uint8Array(size)}):hit(CF+"/__down?bytes="+size,30000,{mode:"cors"})));
-const ok=all.filter(x=>x.ok).length;return ok?Math.round(ok*size*8/((performance.now()-start)/1000)/1000):0}
-async function run(full){$("setup").hidden=true;$("res").hidden=true;$("msg").textContent="";
-step(0);let op=3,vpn=false;
-try{const d=await(await fetch("https://ipwho.is/",{signal:AbortSignal.timeout(6000)})).json();const n=((d.connection||{}).isp+" "+(d.connection||{}).org).toLowerCase();
-op=/mobile communication|mci/.test(n)?0:/irancell|mtn/.test(n)?1:/rightel/.test(n)?2:3;vpn=d.success!==false&&d.country_code!=="IR"}catch(e){}
-if(vpn)return fail("به نظر می‌رسد VPN روشن است. خاموشش کنید و دوباره تست بگیرید.");
-step(1);const total=full?50:20,times=[];let bad=0;
-for(let i=0;i<total;i++){const r=await hit("https://www.cloudflare.com/cdn-cgi/trace?"+i,3000);if(!r.ok||r.t>1500)bad++;if(r.ok)times.push(r.t)}
-if(!times.length){const g=await hit("https://www.google.com/generate_204",5000);if(!g.ok)return fail("تست کامل نشد. اتصال را بررسی کنید و دوباره امتحان کنید.")}
-const sorted=[...times].sort((a,b)=>a-b),lat=Math.round(sorted[sorted.length>>1]||0);
-const trim=times.filter(t=>t<lat*3);let jit=0;for(let i=1;i<trim.length;i++)jit+=Math.abs(trim[i]-trim[i-1]);jit=Math.round(jit/Math.max(1,trim.length-1));
-step(2);const down=await speed(4,full?5e6:75e4,false);
-step(3);const up=await speed(2,full?25e5:5e5,true);
-step(4);const hosts=(q.get("c")||"").split(",").filter(Boolean).slice(0,12);let mask=0;
-await Promise.all(hosts.map(async(h,i)=>{const r=await hit("https://"+h+"/",5000);if(!r.ok&&r.timeout)mask|=1<<i}));
-step(5);$("op").value=op;data=[lat,jit,Math.round(bad*100/total),down,up,mask];
-$("msg").textContent="✅ تست کامل شد؛ پیشنهادها آماده‌ی انتخاب است.";$("res").hidden=false;$("setup").hidden=false;update()}
-function fail(t){$("msg").textContent=t;$("setup").hidden=false;step(0)}
-function update(){const code=["t2",$("op").value,use,...data].join("_");$("code").textContent="اگر دکمه کار نکرد این کد را برای ربات بفرستید: "+code;
-const w=window.Telegram&&Telegram.WebApp;$("send").onclick=()=>{if(w&&w.platform!=="unknown")w.sendData(code);else navigator.clipboard&&navigator.clipboard.writeText(code)}}
-$("op").onchange=update;$("quick").onclick=()=>run(false);
-$("full").onclick=function(){if(this.dataset.ok){run(true)}else{this.dataset.ok=1;this.textContent="حدود ۲۵ مگابایت مصرف می‌شود؛ برای تأیید دوباره بزنید"}};
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXOR — Signature Monochrome Concepts</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-charcoal: #0b0d11;
+      --bg-elevated: #12161d;
+      --ice-blue: #e5e7eb;
+      --silver: #cbd5e1;
+      --matte-white: #f4f6fa;
+      --glass-bg: rgba(18, 22, 29, 0.52);
+      --glass-border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-charcoal);
+      color: var(--matte-white);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    html[lang="fa"] body {
+      font-family: 'Vazirmatn', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    html[lang="fa"] .font-mono-tech-fa {
+      font-family: 'Vazirmatn', 'JetBrains Mono', sans-serif;
+    }
+
+    /* Subtle graphite ambient lighting */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(165, 216, 255, 0.06) 0%, transparent 54%),
+        radial-gradient(circle at 18% 82%, rgba(255, 255, 255, 0.025) 0%, transparent 40%),
+        linear-gradient(180deg, #0b0d11 0%, #0e1117 50%, #090b0e 100%);
+      pointer-events: none;
+    }
+
+    /* Ultra-fine architectural dot grain */
+    .ambient-dots {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 15%, transparent 78%);
+      -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 15%, transparent 78%);
+      pointer-events: none;
+    }
+
+    /* Frosted glass panels */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 10px 34px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .glass-pill {
+      background: rgba(16, 20, 27, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-pill:hover {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(24, 29, 38, 0.72);
+    }
+
+    .glass-pill.active {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(165, 216, 255, 0.1));
+      border-color: rgba(165, 216, 255, 0.45);
+      box-shadow:
+        0 0 22px rgba(165, 216, 255, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    /* Centered frosted-glass action button */
+    .btn-center-glass {
+      background: rgba(18, 22, 29, 0.68);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow:
+        0 12px 32px rgba(0, 0, 0, 0.5),
+        0 0 26px rgba(165, 216, 255, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .btn-center-glass:hover {
+      background: rgba(26, 32, 42, 0.84);
+      border-color: rgba(165, 216, 255, 0.55);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        0 0 30px rgba(165, 216, 255, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transform: translateY(-1px) scale(1.02);
+    }
+
+    .btn-center-glass:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    /* Progress bar */
+    .progress-fill {
+      background: linear-gradient(90deg, rgba(203, 213, 225, 0.6) 0%, #f4f6fa 60%, #e5e7eb 100%);
+      box-shadow: 0 0 12px rgba(165, 216, 255, 0.35);
+      transition: width 0.1s linear;
+    }
+
+    /* Central visualization stage */
+    .viz-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-width: 480px;
+      max-height: 54vh;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 768px) {
+      .viz-stage {
+        max-height: 58vh;
+      }
+    }
+
+    .viz-stage.ruler-mode {
+      aspect-ratio: 16 / 9;
+      max-width: 680px;
+    }
+
+    canvas.viz-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Calm status pulse */
+    @keyframes calmPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
+    .pulse-dot {
+      animation: calmPulse 1.8s ease-in-out infinite;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body class="flex flex-col min-h-screen relative selection:bg-white/20">
+
+  <div class="ambient-bg"></div>
+  <div class="ambient-dots"></div>
+
+  <!-- Minimal Top Header: Brand + Themes + Language (Top-Right) -->
+  <header class="relative z-20 w-full max-w-6xl mx-auto px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3">
+    <!-- Brand -->
+    <div class="flex items-center gap-3 self-start sm:self-auto order-1">
+      <div class="w-9 h-9 rounded-xl glass-panel flex items-center justify-center border border-white/15 shrink-0">
+        <svg viewBox="0 0 32 32" class="w-4 h-4" fill="none">
+          <path d="M7 24V8L16 18L25 8V24" stroke="#f4f6fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="16" cy="24" r="1.8" fill="#e5e7eb"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-semibold tracking-[0.28em] text-sm sm:text-base text-white">NEXOR</span>
+          <span class="text-[9px] font-mono-tech uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-300">MONO</span>
+        </div>
+        <p id="conceptSubtitle" class="text-[11px] text-slate-400 tracking-wide">01 — Eclipse Ring</p>
+      </div>
+    </div>
+
+    <!-- Language Switcher (Always pinned top-right) -->
+    <div class="flex items-center gap-2 order-2 sm:order-3 ml-auto sm:ml-0" dir="ltr">
+      <label id="languageLabel" for="languageSelect" class="text-[10px] uppercase tracking-[0.18em] text-slate-400">Language</label>
+      <select id="languageSelect" aria-label="Select language" class="glass-pill rounded-full px-3 py-1.5 text-xs text-white bg-[#17191d] border border-white/15 outline-none cursor-pointer">
+        <option value="en" selected>English</option>
+        <option value="fa">فارسی</option>
+      </select>
+    </div>
+
+    <!-- Themes / Visualization Switcher with explicit label -->
+    <div class="w-full sm:w-auto flex items-center justify-start sm:justify-end gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0 order-3 sm:order-2">
+      <span id="themesLabel" class="text-[10px] uppercase tracking-[0.18em] text-slate-400 whitespace-nowrap shrink-0 px-1">Themes</span>
+      <div id="conceptSwitcher" class="flex items-center gap-2">
+        <button data-concept="0" class="glass-pill active px-3.5 py-2 rounded-full text-xs font-medium tracking-wide text-slate-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5">
+          <span class="font-mono-tech text-[10px] text-white">01</span> Eclipse
+        </button>
+        <button data-concept="1" class="glass-pill px-3.5 py-2 rounded-full text-xs font-medium tracking-wide text-slate-400 whitespace-nowrap cursor-pointer flex items-center gap-1.5">
+          <span class="font-mono-tech text-[10px] text-white">02</span> Matrix
+        </button>
+        <button data-concept="2" class="glass-pill px-3.5 py-2 rounded-full text-xs font-medium tracking-wide text-slate-400 whitespace-nowrap cursor-pointer flex items-center gap-1.5">
+          <span class="font-mono-tech text-[10px] text-white">03</span> Ruler
+        </button>
+        <button data-concept="3" class="glass-pill px-3.5 py-2 rounded-full text-xs font-medium tracking-wide text-slate-400 whitespace-nowrap cursor-pointer flex items-center gap-1.5">
+          <span class="font-mono-tech text-[10px] text-white">04</span> Mercury
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Central Live Monitoring Stage -->
+  <main class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 py-2 flex flex-col items-center justify-center gap-5">
+
+    <!-- Central Canvas + Floating Center Action Control -->
+    <div class="w-full flex flex-col items-center justify-center relative">
+      <div id="vizContainer" class="viz-stage flex items-center justify-center">
+        <canvas id="nexorCanvas" class="viz-canvas"></canvas>
+
+        <!-- Exact Center Overlay: Start Button (idle) OR Live Readout + Minimal Restart Trigger -->
+        <div id="centerReadout" class="absolute inset-0 flex flex-col items-center justify-center text-center px-4 transition-transform duration-300">
+
+          <!-- Idle: Centered Frosted Glass Start Test Button -->
+          <button id="centerStartBtn" class="btn-center-glass px-7 py-4 sm:px-8 sm:py-5 rounded-full flex flex-col items-center justify-center gap-1.5 cursor-pointer group">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-white pulse-dot shadow-[0_0_10px_rgba(255,255,255,0.65)]"></span>
+              <span id="startBtnText" class="font-mono-tech text-xs sm:text-sm font-medium uppercase tracking-[0.26em] text-white">Start Test</span>
+            </div>
+            <span id="startSubText" class="text-[9px] font-mono-tech uppercase tracking-[0.22em] text-slate-400 group-hover:text-slate-200 transition-colors">
+              NEXOR Live Scan
+            </span>
+          </button>
+
+          <!-- Running / Complete: Live Minimal Metric + Phase + Compact Restart -->
+          <div id="centerLivePanel" class="hidden flex-col items-center justify-center gap-1.5">
+            <span id="stageLabel" class="text-[9px] sm:text-[10px] font-mono-tech uppercase tracking-[0.24em] text-slate-200">
+              INITIALIZING
+            </span>
+            <div id="primaryMetricValue" class="font-mono-tech font-light text-4xl sm:text-5xl md:text-6xl tracking-tight text-white leading-none">
+              0.0
+            </div>
+            <span id="primaryMetricUnit" class="text-[10px] font-mono-tech uppercase tracking-[0.24em] text-slate-400">
+              MBPS
+            </span>
+            <button id="centerRestartBtn" class="mt-2 glass-pill px-3.5 py-1.5 rounded-full text-[10px] font-mono-tech uppercase tracking-[0.2em] text-slate-300 hover:text-white cursor-pointer flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+              <span id="restartLabel">Restart</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Overall Progress Bar -->
+    <div class="w-full max-w-md flex items-center gap-3 px-1">
+      <div class="flex-1 h-[2px] rounded-full bg-white/10 overflow-hidden">
+        <div id="progressBar" class="progress-fill h-full rounded-full" style="width: 0%;"></div>
+      </div>
+      <span id="progressPercent" class="font-mono-tech text-[11px] text-slate-300 w-9 text-right">0%</span>
+    </div>
+
+    <!-- Top 2-Card Row: Swapped to Download & Upload -->
+    <div class="w-full max-w-4xl grid grid-cols-2 gap-2 -mt-2">
+      <div class="glass-panel rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+        <span class="metric-label text-[9px] uppercase tracking-[0.16em] text-slate-400" data-key="download">Download</span>
+        <div class="flex items-baseline gap-1">
+          <span id="metricDownload" class="font-mono-tech text-xs sm:text-sm font-medium text-white">--</span>
+          <span class="text-[9px] text-slate-500">Mbps</span>
+        </div>
+      </div>
+      <div class="glass-panel rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+        <span class="metric-label text-[9px] uppercase tracking-[0.16em] text-slate-400" data-key="upload">Upload</span>
+        <div class="flex items-baseline gap-1">
+          <span id="metricUpload" class="font-mono-tech text-xs sm:text-sm font-medium text-slate-200">--</span>
+          <span class="text-[9px] text-slate-500">Mbps</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal Live Metrics Strip: IP & Network/ISP swapped into Download/Upload slots -->
+    <div class="w-full max-w-4xl grid grid-cols-2 sm:grid-cols-6 gap-2 sm:gap-2.5 pb-1">
+      <div class="glass-panel rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
+        <span class="metric-label text-[9px] font-mono-tech uppercase tracking-[0.18em] text-slate-400" data-key="ping">Ping</span>
+        <div class="mt-0.5 flex items-baseline gap-1">
+          <span id="metricPing" class="font-mono-tech font-medium text-sm sm:text-base text-white">--</span>
+          <span class="text-[9px] text-slate-500">ms</span>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
+        <span class="metric-label text-[9px] font-mono-tech uppercase tracking-[0.18em] text-slate-400" data-key="jitter">Jitter</span>
+        <div class="mt-0.5 flex items-baseline gap-1">
+          <span id="metricJitter" class="font-mono-tech font-medium text-sm sm:text-base text-slate-200">--</span>
+          <span class="text-[9px] text-slate-500">ms</span>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
+        <span class="metric-label text-[9px] font-mono-tech uppercase tracking-[0.18em] text-slate-400" data-key="ip">IP Address</span>
+        <div class="mt-0.5 flex items-baseline justify-center w-full">
+          <span id="metricIP" class="font-mono-tech font-medium text-[11px] sm:text-xs text-white truncate max-w-full">Not detected</span>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
+        <span class="metric-label text-[9px] font-mono-tech uppercase tracking-[0.18em] text-slate-400" data-key="isp">Network / ISP</span>
+        <div class="mt-0.5 flex items-baseline justify-center w-full">
+          <span id="metricISP" class="font-mono-tech font-medium text-[11px] sm:text-xs text-slate-200 truncate max-w-full">Not detected</span>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
+        <span class="metric-label text-[9px] font-mono-tech uppercase tracking-[0.18em] text-slate-400" data-key="loss">Loss</span>
+        <div class="mt-0.5 flex items-baseline gap-1">
+          <span id="metricLoss" class="font-mono-tech font-medium text-sm sm:text-base text-slate-300">--</span>
+          <span class="text-[9px] text-slate-500">%</span>
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-xl px-3 py-2.5 flex flex-col items-center text-center">
+        <span class="metric-label text-[9px] font-mono-tech uppercase tracking-[0.18em] text-slate-400" data-key="stability">Stability</span>
+        <div class="mt-0.5 flex items-baseline gap-1">
+          <span id="metricStability" class="font-mono-tech font-medium text-sm sm:text-base text-white">--</span>
+          <span class="text-[9px] text-slate-500">%</span>
+        </div>
+      </div>
+    </div>
+
+    <section id="completionCard" class="hidden w-full max-w-4xl glass-panel rounded-2xl p-4 sm:p-5 mb-5">
+      <div class="flex items-center gap-2 text-emerald-300 text-sm font-medium">
+        <span class="text-lg">✓</span><span id="completeTitle">Test completed successfully</span>
+      </div>
+      <p id="completeDescription" class="text-xs text-slate-400 mt-1">Your test summary is ready.</p>
+      <button id="sendResultsBtn" class="mt-4 w-full rounded-xl bg-white text-black font-semibold text-sm py-3 hover:bg-slate-200 transition cursor-pointer">
+        Send Results & Get Services
+      </button>
+      <p id="demoNotice" class="text-[10px] text-slate-500 mt-2 text-center">Uses about 16 MB. Turn VPN off to test, then on to send. Loss is approximate.</p>
+    </section>
+
+  </main>
+
+  <button id="scrollToggle" aria-label="Scroll down" class="hidden fixed z-50 bottom-5 right-5 w-11 h-11 rounded-full border border-white/20 bg-[#202226]/90 text-white shadow-xl backdrop-blur flex items-center justify-center text-xl cursor-pointer">↓</button>
+
+  <script>
+    const languageSelect = document.getElementById('languageSelect');
+    const languageLabel = document.getElementById('languageLabel');
+    const themesLabel = document.getElementById('themesLabel');
+    const completionCard = document.getElementById('completionCard');
+    const scrollToggle = document.getElementById('scrollToggle');
+
+    const translations = {
+      en: {
+        language: 'Language',
+        themes: 'Themes',
+        start: 'Start Test',
+        scan: 'NEXOR Live Scan',
+        restart: 'Restart',
+        runAgain: 'Run Again',
+        ping: 'Ping',
+        jitter: 'Jitter',
+        download: 'Download',
+        upload: 'Upload',
+        loss: 'Loss',
+        stability: 'Stability',
+        ip: 'IP Address',
+        isp: 'Network / ISP',
+        notDetected: 'Not detected',
+        unavailable: 'Unavailable',
+        complete: 'Test completed successfully',
+        summary: 'Your test summary is ready.',
+        send: 'Send Results & Get Services',
+        notice: 'Uses about 16 MB. Turn VPN off to test, then on to send. Loss is approximate.',
+        initializing: 'INITIALIZING',
+        latency: 'LATENCY & JITTER',
+        uploadStream: 'UPLOAD STREAM',
+        stabilityCheck: 'STABILITY CHECK',
+        scanComplete: 'SCAN COMPLETE',
+        downloadStream: 'DOWNLOAD STREAM'
+      },
+      fa: {
+        language: 'زبان',
+        themes: 'تم‌ها',
+        start: 'شروع تست',
+        scan: 'اسکن زنده NEXOR',
+        restart: 'شروع مجدد',
+        runAgain: 'اجرای دوباره',
+        ping: 'پینگ',
+        jitter: 'جیتر',
+        download: 'دانلود',
+        upload: 'آپلود',
+        loss: 'پکت لاس',
+        stability: 'پایداری',
+        ip: 'آدرس IP',
+        isp: 'شبکه / اپراتور',
+        notDetected: 'نامشخص',
+        unavailable: 'در دسترس نیست',
+        complete: 'تست با موفقیت به پایان رسید!',
+        summary: 'گزارش تست شما آماده است.',
+        send: 'ارسال نتایج و دریافت خدمات',
+        notice: 'حدود ۱۶ مگابایت مصرف دارد. برای تست VPN خاموش و برای ارسال روشن باشد. پکت لاس تقریبی است.',
+        initializing: 'در حال آماده‌سازی',
+        latency: 'تأخیر و جیتر',
+        uploadStream: 'تست آپلود',
+        stabilityCheck: 'بررسی پایداری',
+        scanComplete: 'تست کامل شد',
+        downloadStream: 'تست دانلود'
+      }
+    };
+
+    let currentLanguage = 'en';
+
+    function applyLanguage(lang) {
+      currentLanguage = lang;
+      const t = translations[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+      document.body.style.direction = lang === 'fa' ? 'rtl' : 'ltr';
+
+      languageLabel.textContent = t.language;
+      themesLabel.textContent = t.themes;
+      document.getElementById('startBtnText').textContent = t.start;
+      document.getElementById('startSubText').textContent = t.scan;
+      restartLabel.textContent = state.phase === 'complete' ? t.runAgain : t.restart;
+      document.getElementById('completeTitle').textContent = t.complete;
+      document.getElementById('completeDescription').textContent = t.summary;
+      document.getElementById('sendResultsBtn').textContent = t.send;
+      document.getElementById('demoNotice').textContent = t.notice;
+
+      document.querySelectorAll('.metric-label').forEach(el => {
+        const key = el.dataset.key;
+        if (t[key]) el.textContent = t[key];
+      });
+
+      const ipEl = document.getElementById('metricIP');
+      const ispEl = document.getElementById('metricISP');
+      if (state.phase === 'idle') {
+        ipEl.textContent = t.notDetected;
+        ispEl.textContent = t.notDetected;
+        stageLabel.textContent = t.initializing;
+      } else {
+        ipEl.textContent = t.unavailable;
+        ispEl.textContent = t.unavailable;
+      }
+
+      updateHUD();
+    }
+
+    languageSelect.addEventListener('change', e => applyLanguage(e.target.value));
+
+    function updateScrollControl() {
+      const canScroll = document.documentElement.scrollHeight > window.innerHeight + 24;
+      scrollToggle.classList.toggle('hidden', !canScroll);
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+      scrollToggle.textContent = atBottom ? '↑' : '↓';
+      scrollToggle.setAttribute('aria-label', atBottom ? 'Scroll to top' : 'Scroll down');
+    }
+
+    scrollToggle.addEventListener('click', () => {
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+      window.scrollTo({ top: atBottom ? 0 : document.documentElement.scrollHeight, behavior: 'smooth' });
+    });
+
+    window.addEventListener('scroll', updateScrollControl, { passive: true });
+    window.addEventListener('resize', updateScrollControl);
+    setTimeout(updateScrollControl, 100);
+
+    document.getElementById('sendResultsBtn').addEventListener('click', () => {
+      if (!result) return;
+      const app = window.Telegram && window.Telegram.WebApp;
+      if (app && app.platform !== 'unknown') app.sendData(result);
+      else prompt(currentLanguage === 'fa' ? 'VPN را روشن کنید و این کد را برای ربات بفرستید:' : 'Send this code to the bot:', result);
+    });
+
+    const CONCEPTS = [
+      { id: 0, subtitle: '01 — Eclipse Ring', mode: 'square' },
+      { id: 1, subtitle: '02 — Micro-Dot Matrix', mode: 'square' },
+      { id: 2, subtitle: '03 — Architectural Ruler', mode: 'ruler' },
+      { id: 3, subtitle: '04 — Liquid Mercury Drop', mode: 'square' }
+    ];
+
+    const state = {
+      activeConcept: 0,
+      phase: 'idle',
+      running: false,
+      progress: 0,
+      testStartTime: 0,
+      testDuration: 14000,
+      time: 0,
+      lastTime: performance.now(),
+      ping: 0,
+      jitter: 0,
+      download: 0,
+      upload: 0,
+      loss: 0,
+      stability: 0,
+      targets: {
+        ping: 12.8,
+        jitter: 1.8,
+        download: 718,
+        upload: 304,
+        loss: 0.08,
+        stability: 99.1
+      },
+      lossPulse: 0,
+      pingPulse: 0,
+      rulerSmoothed: 0
+    };
+
+    const canvas = document.getElementById('nexorCanvas');
+    const ctx = canvas.getContext('2d');
+    const vizContainer = document.getElementById('vizContainer');
+    const centerReadout = document.getElementById('centerReadout');
+    const centerStartBtn = document.getElementById('centerStartBtn');
+    const centerLivePanel = document.getElementById('centerLivePanel');
+    const centerRestartBtn = document.getElementById('centerRestartBtn');
+    const restartLabel = document.getElementById('restartLabel');
+    const primaryMetricValue = document.getElementById('primaryMetricValue');
+    const primaryMetricUnit = document.getElementById('primaryMetricUnit');
+    const stageLabel = document.getElementById('stageLabel');
+    const conceptSubtitle = document.getElementById('conceptSubtitle');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressBar = document.getElementById('progressBar');
+    const metricPing = document.getElementById('metricPing');
+    const metricJitter = document.getElementById('metricJitter');
+    const metricDownload = document.getElementById('metricDownload');
+    const metricUpload = document.getElementById('metricUpload');
+    const metricLoss = document.getElementById('metricLoss');
+    const metricStability = document.getElementById('metricStability');
+
+    function resizeCanvas() {
+      const rect = vizContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function setConcept(index) {
+      state.activeConcept = index;
+      const concept = CONCEPTS[index];
+      conceptSubtitle.textContent = concept.subtitle;
+
+      if (concept.mode === 'ruler') {
+        vizContainer.classList.add('ruler-mode');
+        centerReadout.style.transform = 'translateY(-28%)';
+      } else {
+        vizContainer.classList.remove('ruler-mode');
+        centerReadout.style.transform = 'translateY(0%)';
+      }
+
+      document.querySelectorAll('#conceptSwitcher button').forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === index);
+        btn.classList.toggle('text-slate-400', idx !== index);
+      });
+
+      resizeCanvas();
+    }
+
+    document.querySelectorAll('#conceptSwitcher button').forEach(btn => {
+      btn.addEventListener('click', () => setConcept(Number(btn.dataset.concept)));
+    });
+
+    const CF = 'https://speed.cloudflare.com';
+    let measuring = false, result = null;
+
+    async function hit(url, ms) {
+      const c = new AbortController(), timer = setTimeout(() => c.abort(), ms), s = performance.now();
+      try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: c.signal }); return { ok: true, t: performance.now() - s }; }
+      catch (e) { return { ok: false, timeout: c.signal.aborted }; }
+      finally { clearTimeout(timer); }
+    }
+
+    async function transfer(up, maxBytes, maxMs, show) {
+      const c = new AbortController(), timer = setTimeout(() => c.abort(), maxMs), start = performance.now();
+      let bytes = 0;
+      const speed = () => bytes * 8 / ((performance.now() - start) / 1000) / 1e6;
+      async function worker() {
+        try {
+          while (!c.signal.aborted && bytes < maxBytes) {
+            if (up) {
+              await fetch(CF + '/__up', { method: 'POST', mode: 'no-cors', body: new Uint8Array(500000), signal: c.signal });
+              bytes += 500000; show(speed());
+            } else {
+              const r = await fetch(CF + '/__down?bytes=3000000', { cache: 'no-store', signal: c.signal });
+              if (!r.ok) break;
+              const reader = r.body.getReader();
+              for (;;) { const p = await reader.read(); if (p.done) break; bytes += p.value.length; show(speed()); }
+            }
+          }
+        } catch (e) {}
+      }
+      await Promise.all(up ? [worker(), worker()] : [worker(), worker(), worker(), worker()]);
+      clearTimeout(timer);
+      return bytes ? speed() : 0;
+    }
+
+    function stopTest(message) {
+      state.running = false; state.phase = 'idle'; measuring = false;
+      centerLivePanel.classList.add('hidden'); centerLivePanel.classList.remove('flex');
+      centerStartBtn.classList.remove('hidden');
+      alert(message);
+    }
+
+    async function measure() {
+      if (measuring) return;
+      measuring = true; result = null;
+      const fa = currentLanguage === 'fa', t = translations[currentLanguage];
+      let op = 3;
+      try {
+        const d = await (await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(6000) })).json();
+        if (d.success !== false) {
+          if (d.country_code !== 'IR') return stopTest(fa ? 'به نظر می‌رسد VPN روشن است. خاموشش کنید و دوباره تست بگیرید.' : 'Please turn off your VPN and run the test again.');
+          const isp = (d.connection || {}).isp || '', name = (isp + ' ' + ((d.connection || {}).org || '')).toLowerCase();
+          op = /mobile communication|mci/.test(name) ? 0 : /irancell|mtn/.test(name) ? 1 : /rightel/.test(name) ? 2 : 3;
+          document.getElementById('metricIP').textContent = d.ip || t.unavailable;
+          document.getElementById('metricISP').textContent = isp || t.unavailable;
+        }
+      } catch (e) {}
+
+      const times = []; let bad = 0; const total = 30;
+      for (let i = 0; i < total; i++) {
+        const r = await hit('https://www.cloudflare.com/cdn-cgi/trace?' + i, 3000);
+        if (!r.ok || r.t > 1500) bad++;
+        if (r.ok) {
+          times.push(r.t);
+          const sorted = [...times].sort((a, b) => a - b);
+          state.ping = sorted[sorted.length >> 1];
+          const diffs = times.slice(1).map((v, k) => Math.abs(v - times[k]));
+          state.jitter = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 0;
+        }
+        state.progress = 20 * (i + 1) / total;
+        if (i === 5 && !times.length) return stopTest(fa ? 'تست انجام نشد. اتصال را بررسی کنید و دوباره امتحان کنید.' : 'Test failed. Check your connection and try again.');
+      }
+
+      state.phase = 'download'; state.progress = 25;
+      state.download = await transfer(false, 12e6, 9000, v => { state.download = v; state.progress = Math.min(54, state.progress + 0.03); });
+      state.phase = 'upload'; state.progress = 55;
+      state.upload = await transfer(true, 4e6, 8000, v => { state.upload = v; state.progress = Math.min(84, state.progress + 2); });
+
+      state.phase = 'stability'; state.progress = 85;
+      state.loss = bad * 100 / total;
+      state.stability = Math.max(1, 100 - state.loss - Math.min(30, state.jitter / (state.ping || 1) * 20));
+      const hosts = (new URLSearchParams(location.search).get('c') || '').split(',').filter(Boolean).slice(0, 12);
+      let mask = 0;
+      await Promise.all(hosts.map(async (h, i) => { const r = await hit('https://' + h + '/', 5000); if (!r.ok && r.timeout) mask |= 1 << i; }));
+
+      result = ['t2', op, 'a', Math.round(state.ping), Math.round(state.jitter), Math.round(state.loss),
+        Math.round(state.download * 1000), Math.round(state.upload * 1000), mask].join('_');
+      state.phase = 'complete'; state.running = false; state.progress = 100; measuring = false;
+      restartLabel.textContent = t.runAgain;
+      completionCard.classList.remove('hidden');
+      updateScrollControl();
+      setTimeout(() => completionCard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+    }
+
+    function startLiveTest() {
+      const t = translations[currentLanguage];
+      document.getElementById('metricIP').textContent = t.unavailable;
+      document.getElementById('metricISP').textContent = t.unavailable;
+      state.running = true;
+      state.progress = 0;
+      state.phase = 'ping';
+      state.testStartTime = performance.now();
+      state.ping = 0;
+      state.jitter = 0;
+      state.download = 0;
+      state.upload = 0;
+      state.loss = 0;
+      state.stability = 0;
+      state.lossPulse = 0;
+      completionCard.classList.add('hidden');
+      measure();
+
+      centerStartBtn.classList.add('hidden');
+      centerLivePanel.classList.remove('hidden');
+      centerLivePanel.classList.add('flex');
+      restartLabel.textContent = t.restart;
+    }
+
+    centerStartBtn.addEventListener('click', startLiveTest);
+    centerRestartBtn.addEventListener('click', startLiveTest);
+
+    function getIntensity() {
+      if (state.phase === 'download') return Math.min(1, state.download / 900);
+      if (state.phase === 'upload') return Math.min(1, state.upload / 420);
+      if (state.phase === 'ping') return 0.32 + state.pingPulse * 0.25;
+      if (state.phase === 'stability') return 0.45;
+      if (state.phase === 'complete') return 0.55;
+      return 0.14;
+    }
+
+    function updateSimulation(now, dt) {
+      state.time += dt;
+      state.lossPulse = Math.max(0, state.lossPulse - dt * 2.4);
+      state.pingPulse = Math.max(0, state.pingPulse - dt * 1.8);
+
+      if (state.running && Math.random() < dt * 2) state.pingPulse = 0.8;
+
+      const targetRuler =
+        state.phase === 'download' ? Math.min(1, state.download / 950) :
+        state.phase === 'upload' ? Math.min(1, state.upload / 450) :
+        state.phase === 'ping' ? Math.min(1, 0.25 + state.pingPulse * 0.18) :
+        state.phase === 'stability' ? state.stability / 100 :
+        state.phase === 'complete' ? Math.min(1, state.download / 950) : 0.12;
+      state.rulerSmoothed += (targetRuler - state.rulerSmoothed) * Math.min(1, dt * 6);
+
+      updateHUD();
+    }
+
+    function updateHUD() {
+      const t = translations[currentLanguage];
+      progressPercent.textContent = `${Math.round(state.progress)}%`;
+      progressBar.style.width = `${state.progress}%`;
+
+      if (state.phase === 'ping') {
+        stageLabel.textContent = t.latency;
+        primaryMetricValue.textContent = state.ping.toFixed(1);
+        primaryMetricUnit.textContent = 'MS';
+      } else if (state.phase === 'upload') {
+        stageLabel.textContent = t.uploadStream;
+        primaryMetricValue.textContent = state.upload.toFixed(1);
+        primaryMetricUnit.textContent = 'MBPS';
+      } else if (state.phase === 'stability') {
+        stageLabel.textContent = t.stabilityCheck;
+        primaryMetricValue.textContent = state.stability.toFixed(1);
+        primaryMetricUnit.textContent = '%';
+      } else if (state.phase === 'complete') {
+        stageLabel.textContent = t.scanComplete;
+        primaryMetricValue.textContent = state.download.toFixed(1);
+        primaryMetricUnit.textContent = 'MBPS DOWNLOAD';
+      } else if (state.phase === 'download') {
+        stageLabel.textContent = t.downloadStream;
+        primaryMetricValue.textContent = state.download.toFixed(1);
+        primaryMetricUnit.textContent = 'MBPS';
+      }
+
+      metricPing.textContent = state.ping > 0 ? state.ping.toFixed(1) : '--';
+      metricJitter.textContent = state.jitter > 0 ? state.jitter.toFixed(1) : '--';
+      metricDownload.textContent = state.download > 0 ? Math.round(state.download) : '--';
+      metricUpload.textContent = state.upload > 0 ? Math.round(state.upload) : '--';
+      metricLoss.textContent = state.phase === 'stability' || state.phase === 'complete'
+        ? (state.loss < 0 ? '--' : state.loss.toFixed(2))
+        : (state.running ? '0.00' : '--');
+      metricStability.textContent = state.stability > 0 ? state.stability.toFixed(1) : '--';
+    }
+
+    function drawEclipseRing(w, h) {
+      const cx = w / 2, cy = h / 2;
+      const r = Math.min(w, h) * 0.40;
+      const t = state.time, intensity = getIntensity();
+      const rot = t * (0.28 + intensity * 0.85);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const halo = ctx.createRadialGradient(
+        Math.cos(rot) * r * 0.25, Math.sin(rot) * r * 0.25, r * 0.6,
+        0, 0, r * 1.28
+      );
+      halo.addColorStop(0, `rgba(165, 216, 255, ${0.10 + intensity * 0.14})`);
+      halo.addColorStop(0.55, 'rgba(255, 255, 255, 0.03)');
+      halo.addColorStop(1, 'rgba(11, 13, 17, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2); ctx.fill();
+
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.07, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'; ctx.lineWidth = 1; ctx.stroke();
+
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      const arcSpan = Math.PI * (0.55 + intensity * 0.65);
+      const grad = ctx.createLinearGradient(
+        Math.cos(rot - arcSpan) * r, Math.sin(rot - arcSpan) * r,
+        Math.cos(rot) * r, Math.sin(rot) * r
+      );
+      grad.addColorStop(0, 'rgba(165, 216, 255, 0)');
+      grad.addColorStop(0.65, 'rgba(203, 213, 225, 0.72)');
+      grad.addColorStop(1, '#ffffff');
+
+      ctx.beginPath(); ctx.arc(0, 0, r, rot - arcSpan, rot);
+      ctx.strokeStyle = grad; ctx.lineWidth = 2.6 + state.pingPulse * 1.2; ctx.lineCap = 'round';
+      ctx.shadowColor = state.lossPulse > 0.35 ? 'rgba(255,255,255,0.8)' : 'rgba(165, 216, 255, 0.65)';
+      ctx.shadowBlur = 18; ctx.stroke(); ctx.shadowBlur = 0;
+
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.91, -rot * 0.7, -rot * 0.7 + 1.15);
+      ctx.strokeStyle = 'rgba(165, 216, 255, 0.32)'; ctx.lineWidth = 1; ctx.stroke();
+
+      const bx = Math.cos(rot) * r, by = Math.sin(rot) * r;
+      ctx.beginPath(); ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#e5e7eb'; ctx.shadowBlur = 14; ctx.fill(); ctx.shadowBlur = 0;
+
+      const inner = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.86);
+      inner.addColorStop(0, '#0b0d11'); inner.addColorStop(0.85, '#0b0d11');
+      inner.addColorStop(1, 'rgba(165, 216, 255, 0.04)');
+      ctx.fillStyle = inner; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMicroDotMatrix(w, h) {
+      const cx = w / 2, cy = h / 2;
+      const maxR = Math.min(w, h) * 0.44;
+      const spacing = Math.min(w, h) * 0.048;
+      const half = Math.floor((maxR * 2) / spacing) / 2;
+      const t = state.time, intensity = getIntensity();
+      const waveSpeed = 2.1 + intensity * 3.4;
+
+      for (let i = -half; i <= half; i++) {
+        for (let j = -half; j <= half; j++) {
+          const x = cx + i * spacing, y = cy + j * spacing;
+          const dist = Math.hypot(x - cx, y - cy);
+          if (dist > maxR) continue;
+          const centerClear = dist < maxR * 0.40;
+          const normDist = dist / maxR;
+          const ripple = Math.sin(normDist * 9.5 - t * waveSpeed) * 0.5 + 0.5;
+          const jitterWobble = Math.sin(i * 1.9 + j * 2.3 + t * 8) * (state.jitter / 12);
+          const lum = Math.max(0.06, Math.min(1, ripple * (0.28 + intensity * 0.72) + jitterWobble));
+          const dotR = centerClear ? 0.8 : (1.1 + lum * 1.9);
+          const alpha = centerClear ? 0.06 : (0.12 + lum * 0.78);
+          ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI * 2);
+          ctx.fillStyle = (!centerClear && lum > 0.76) ? `rgba(165, 216, 255, ${alpha})` : `rgba(226, 232, 240, ${alpha})`;
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawArchitecturalRuler(w, h) {
+      const padX = w * 0.07, trackW = w - padX * 2, baseY = h * 0.72;
+      const t = state.time, val = state.rulerSmoothed;
+      const jitterShift = Math.sin(t * 22) * (state.jitter / 6) * 2.4;
+
+      ctx.beginPath(); ctx.moveTo(padX, baseY); ctx.lineTo(padX + trackW, baseY);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'; ctx.lineWidth = 1; ctx.stroke();
+
+      const indicatorX = padX + Math.max(0, Math.min(1, val)) * trackW + jitterShift;
+      const activeGrad = ctx.createLinearGradient(padX, baseY, indicatorX, baseY);
+      activeGrad.addColorStop(0, 'rgba(165, 216, 255, 0.05)'); activeGrad.addColorStop(1, '#e5e7eb');
+      ctx.beginPath(); ctx.moveTo(padX, baseY); ctx.lineTo(indicatorX, baseY);
+      ctx.strokeStyle = activeGrad; ctx.lineWidth = 2; ctx.stroke();
+
+      const ticks = 60;
+      for (let i = 0; i <= ticks; i++) {
+        const x = padX + (i / ticks) * trackW;
+        const isMajor = i % 10 === 0, isMid = i % 5 === 0 && !isMajor;
+        const proximity = Math.max(0, 1 - Math.abs(x - indicatorX) / (trackW * 0.16));
+        const tickH = (isMajor ? 22 : isMid ? 13 : 7) + proximity * 14;
+        ctx.beginPath(); ctx.moveTo(x, baseY - tickH); ctx.lineTo(x, baseY + (isMajor ? 6 : 2));
+        ctx.strokeStyle = proximity > 0.25
+          ? `rgba(165, 216, 255, ${0.35 + proximity * 0.65})`
+          : (isMajor ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.14)');
+        ctx.lineWidth = isMajor ? 1.2 : 0.85; ctx.stroke();
+        if (isMajor) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${Math.round((i / ticks) * 100)}`, x, baseY + 22);
+        }
+      }
+
+      ctx.save();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+      ctx.shadowColor = 'rgba(165, 216, 255, 0.8)'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(indicatorX, baseY - 46); ctx.lineTo(indicatorX, baseY + 8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(indicatorX, baseY - 48, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#e5e7eb'; ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLiquidMercury(w, h) {
+      const cx = w / 2, cy = h / 2, baseR = Math.min(w, h) * 0.34;
+      const t = state.time, intensity = getIntensity();
+      const wobbleAmp = 0.045 + intensity * 0.07 + (state.jitter / 18) * 0.05;
+
+      const shadow = ctx.createRadialGradient(cx, cy + baseR * 0.35, baseR * 0.1, cx, cy, baseR * 1.45);
+      shadow.addColorStop(0, 'rgba(165, 216, 255, 0.09)'); shadow.addColorStop(1, 'rgba(11, 13, 17, 0)');
+      ctx.fillStyle = shadow; ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.45, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save(); ctx.translate(cx, cy); ctx.beginPath();
+      const pts = 120;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2;
+        const n = Math.sin(a * 3 + t * 1.35) * 0.55 + Math.cos(a * 5 - t * 1.8) * 0.3 + Math.sin(a * 2 + t * 0.9) * 0.15;
+        const rad = baseR * (1 + n * wobbleAmp + state.pingPulse * 0.035);
+        const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+
+      const mercGrad = ctx.createLinearGradient(-baseR, -baseR, baseR, baseR);
+      mercGrad.addColorStop(0, 'rgba(226, 232, 240, 0.22)');
+      mercGrad.addColorStop(0.28, 'rgba(25, 31, 42, 0.92)');
+      mercGrad.addColorStop(0.65, 'rgba(12, 15, 21, 0.96)');
+      mercGrad.addColorStop(1, 'rgba(165, 216, 255, 0.25)');
+      ctx.fillStyle = mercGrad; ctx.fill();
+      ctx.strokeStyle = 'rgba(244, 246, 250, 0.38)'; ctx.lineWidth = 1.4;
+      ctx.shadowColor = 'rgba(165, 216, 255, 0.3)'; ctx.shadowBlur = 16; ctx.stroke(); ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2;
+        const n = Math.sin(a * 4 - t * 1.1) * 0.5 + Math.cos(a * 3 + t * 1.4) * 0.5;
+        const rad = baseR * 0.84 * (1 + n * wobbleAmp * 0.7);
+        const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.strokeStyle = 'rgba(165, 216, 255, 0.16)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+    }
+
+    function render(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+      updateSimulation(now, dt);
+      const rect = vizContainer.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      switch (state.activeConcept) {
+        case 0: drawEclipseRing(rect.width, rect.height); break;
+        case 1: drawMicroDotMatrix(rect.width, rect.height); break;
+        case 2: drawArchitecturalRuler(rect.width, rect.height); break;
+        case 3: drawLiquidMercury(rect.width, rect.height); break;
+      }
+      requestAnimationFrame(render);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      applyLanguage('en');
+      requestAnimationFrame(render);
+    });
+  </script>
+</body>
+</html>
