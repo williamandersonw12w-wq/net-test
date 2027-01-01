@@ -629,13 +629,15 @@
       if (measuring) return;
       measuring = true; result = null;
       const fa = currentLanguage === 'fa', t = translations[currentLanguage];
-      let op = 3;
+      let op = 3, city = '';
       try {
         const d = await (await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(6000) })).json();
         if (d.success !== false) {
           if (d.country_code !== 'IR') return stopTest(fa ? 'به نظر می‌رسد VPN روشن است. خاموشش کنید و دوباره تست بگیرید.' : 'Please turn off your VPN and run the test again.');
           const isp = (d.connection || {}).isp || '', name = (isp + ' ' + ((d.connection || {}).org || '')).toLowerCase();
-          op = /mobile communication|mci/.test(name) ? 0 : /irancell|mtn/.test(name) ? 1 : /rightel/.test(name) ? 2 : 3;
+          const asn = (d.connection || {}).asn;
+          op = asn === 197207 || /mobile communication|mci/.test(name) ? 0 : asn === 44244 || /irancell|mtn/.test(name) ? 1 : asn === 57218 || /rightel/.test(name) ? 2 : 3;
+          city = String(d.city || '').replace(/[^A-Za-z]+/g, '-').slice(0, 25);
           document.getElementById('metricIP').textContent = d.ip || t.unavailable;
           document.getElementById('metricISP').textContent = isp || t.unavailable;
         }
@@ -668,8 +670,8 @@
       let mask = 0;
       await Promise.all(hosts.map(async (h, i) => { const r = await hit('https://' + h + '/', 5000); if (!r.ok && r.timeout) mask |= 1 << i; }));
 
-      result = ['t2', op, 'a', Math.round(state.ping), Math.round(state.jitter), Math.round(state.loss),
-        Math.round(state.download * 1000), Math.round(state.upload * 1000), mask].join('_');
+      result = ['t3', op, 'a', Math.round(state.ping), Math.round(state.jitter), Math.round(state.loss),
+        Math.round(state.download * 1000), Math.round(state.upload * 1000), mask, city].join('_');
       state.phase = 'complete'; state.running = false; state.progress = 100; measuring = false;
       restartLabel.textContent = t.runAgain;
       completionCard.classList.remove('hidden');
